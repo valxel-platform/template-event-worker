@@ -8,6 +8,9 @@ import com.valxel.worker.events.Event;
 import com.valxel.worker.events.EventApplier;
 import com.valxel.worker.events.Position;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -18,6 +21,7 @@ import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +64,12 @@ class WorkerIntegrationTest {
         NewTopic deadLetters() {
             return new NewTopic(TOPIC + ".dlt", 1, (short) 1);
         }
+
+        /** The spans the worker makes, beside whatever exporter the settings name. */
+        @Bean
+        InMemorySpanExporter spans() {
+            return InMemorySpanExporter.create();
+        }
     }
 
     @Autowired KafkaTemplate<String, String> producer;
@@ -68,6 +78,7 @@ class WorkerIntegrationTest {
     @Autowired AppliedEventsPruner pruner;
     @Autowired ObjectMapper mapper;
     @Autowired MeterRegistry meters;
+    @Autowired InMemorySpanExporter spans;
 
     @BeforeEach
     void clean() {
@@ -156,6 +167,26 @@ class WorkerIntegrationTest {
         assertThat(parked).extracting(ConsumerRecord::value).first().isEqualTo("not an event");
         String reason = new String(parked.get(1).headers().lastHeader("kafka_dlt-exception-message").value(), StandardCharsets.UTF_8);
         assertThat(reason).contains("needs data.name").doesNotContain("Ada");
+    }
+
+    /**
+     * T-173: an event is applied in its producer's trace. Fails if the listener stops reading the
+     * traceparent header (spring.kafka.listener.observation-enabled).
+     */
+    @Test
+    void anEventIsAppliedInItsProducersTrace() throws Exception {
+        String trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+        String parent = "00f067aa0ba902b7";
+        var record = new ProducerRecord<String, String>(TOPIC, "g-6", saved("e-10", "g-6", "Traced"));
+        record.headers().add("traceparent", ("00-" + trace + "-" + parent + "-01").getBytes(StandardCharsets.UTF_8));
+        producer.send(record).get();
+        await().atMost(Duration.ofSeconds(30)).until(() -> "Traced".equals(message("g-6")));
+        await().atMost(Duration.ofSeconds(30)).until(() -> spans.getFinishedSpanItems().stream()
+                .anyMatch(s -> s.getTraceId().equals(trace) && parent.equals(s.getParentSpanId())));
+        SpanData received = spans.getFinishedSpanItems().stream()
+                .filter(s -> s.getTraceId().equals(trace) && parent.equals(s.getParentSpanId()))
+                .findFirst().orElseThrow();
+        assertThat(received.getKind()).isEqualTo(SpanKind.CONSUMER);
     }
 
     @Test
