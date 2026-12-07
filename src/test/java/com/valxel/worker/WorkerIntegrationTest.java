@@ -189,6 +189,22 @@ class WorkerIntegrationTest {
         assertThat(received.getKind()).isEqualTo(SpanKind.CONSUMER);
     }
 
+    /**
+     * The platform's event-worker dashboard and latency target read each event's handling time in
+     * the buckets every template uses, with error="none" for events that didn't raise.
+     */
+    @Test
+    void eachEventsHandlingTimeIsInTheSharedBuckets() throws Exception {
+        producer.send(TOPIC, "g-7", saved("e-11", "g-7", "Timed")).get();
+        await().atMost(Duration.ofSeconds(30)).until(() -> "Timed".equals(message("g-7")));
+        var listener = meters.find("spring.kafka.listener").tag("error", "none").timer();
+        assertThat(listener).isNotNull();
+        assertThat(listener.count()).isPositive();
+        assertThat(java.util.Arrays.stream(listener.takeSnapshot().histogramCounts())
+                .map(b -> b.bucket(java.util.concurrent.TimeUnit.SECONDS)))
+                .contains(0.005, 0.5, 10.0);
+    }
+
     @Test
     void oldEventIdsAreForgotten() {
         jdbc.sql("insert into applied_events (event_id, topic, partition, \"offset\", applied_at) "

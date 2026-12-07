@@ -57,6 +57,13 @@ management:
   tracing:
     sampling:
       probability: 1.0
+  # Each event's handling time (the listener's observation: spring_kafka_listener_seconds, with
+  # error="none" or the exception) in the fixed buckets every template's request latency uses, so
+  # the platform's event-worker dashboard and its latency target read it on every cloud.
+  metrics:
+    distribution:
+      slo:
+        spring.kafka.listener: 5ms,10ms,25ms,50ms,100ms,250ms,500ms,1000ms,2500ms,5000ms,10000ms
   otlp:
     metrics:
       export:
