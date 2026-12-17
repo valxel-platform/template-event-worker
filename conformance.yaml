@@ -18,14 +18,7 @@ env:
   PRODUCT: conformance
   ENVIRONMENT: ci
   MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "{otlp}/v1/traces"
-steps:
-  - produce:
-      topic: conformance.template-service.greetings.v1
-      key: g-1
-      value: {specversion: "1.0", id: e-1, source: conformance/intake-api, type: valxel.greeting.saved.v1,
-              time: "2026-11-04T12:00:00Z", subject: greeting/g-1,
-              data: {id: g-1, name: Ada, message: Hello, saved_by: user-1}}
-    wait_s: 10
-# An event worker writes no audit records (its sources did). Applying the greeting reads the example
-# feature's flag (GreetingSavedHandler.exampleFlag).
-checks: [tracing, flags]
+# The first feature adds a step that produces one of its events, and the checks it should pass
+# (tracing; flags once it reads one). An event worker writes no audit records: its sources did.
+steps: []
+checks: []
