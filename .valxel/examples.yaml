@@ -1,0 +1,21 @@
+# The template's example feature (the greetings read model). The template keeps it so its own checks
+# have something to exercise; a repo the Valxel SDLC makes from the template starts without it: each
+# file under `remove` is deleted, and each under `replace` is written from its starting version in
+# .valxel/start/. The platform's own tests drive a test-only handler (src/test/java/.../probe), so they
+# stay. `valxel repos check` reports an entry that doesn't exist.
+remove:
+  - src/main/java/com/valxel/worker/greeting/GreetingSavedHandler.java
+  - src/main/java/com/valxel/worker/greeting/GreetingStore.java
+  - src/main/java/com/valxel/worker/greeting/JdbcGreetingStore.java
+  - src/main/java/com/valxel/worker/aws/DynamoGreetingStore.java
+  - src/main/java/com/valxel/worker/gcp/FirestoreGreetingStore.java
+  - src/main/resources/db/migration/V1__applied_events_and_greetings.sql
+  - src/test/java/com/valxel/worker/greeting/GreetingSavedHandlerTest.java
+  - src/test/java/com/valxel/worker/aws/DynamoGreetingStoreTest.java
+  - src/test/java/com/valxel/worker/gcp/FirestoreGreetingStoreTest.java
+  - src/test/java/com/valxel/worker/gcp/FirestoreGreetingStoreErrorsTest.java
+replace:
+  conformance.yaml: .valxel/start/conformance.yaml
+  src/main/java/com/valxel/worker/aws/StoreConfig.java: .valxel/start/src/main/java/com/valxel/worker/aws/StoreConfig.java
+  src/main/resources/db/migration/V1__applied_events.sql: .valxel/start/src/main/resources/db/migration/V1__applied_events.sql
+  src/test/java/com/valxel/worker/aws/StoreConfigFirestoreTest.java: .valxel/start/src/test/java/com/valxel/worker/aws/StoreConfigFirestoreTest.java
