@@ -43,7 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 @Testcontainers
 class WorkerIntegrationTest {
 
-    static final String TOPIC = "emr.intake-api.greetings.v1";
+    static final String TOPIC = "emr.intake-api.probes.v1";
 
     @Container
     @ServiceConnection
@@ -56,7 +56,7 @@ class WorkerIntegrationTest {
     @TestConfiguration
     static class Topics {
         @Bean
-        NewTopic greetings() {
+        NewTopic probes() {
             return new NewTopic(TOPIC, 3, (short) 1);
         }
 
@@ -82,19 +82,19 @@ class WorkerIntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.sql("truncate greetings, applied_events").update();
+        jdbc.sql("truncate probes, applied_events").update();
     }
 
     static String saved(String eventId, String id, String message) {
         return """
-                {"specversion":"1.0","id":"%s","source":"emr/intake-api","type":"valxel.greeting.saved.v1",
-                 "time":"2026-11-04T12:00:00Z","subject":"greeting/%s",
-                 "data":{"id":"%s","name":"Ada","message":"%s","saved_by":"user-1"}}"""
+                {"specversion":"1.0","id":"%s","source":"emr/intake-api","type":"valxel.probe.saved.v1",
+                 "time":"2026-11-04T12:00:00Z","subject":"probe/%s",
+                 "data":{"id":"%s","name":"Ada","message":"%s"}}"""
                 .formatted(eventId, id, id, message);
     }
 
     private String message(String id) {
-        return jdbc.sql("select message from greetings where id = :id").param("id", id)
+        return jdbc.sql("select message from probes where id = :id").param("id", id)
                 .query(String.class).optional().orElse(null);
     }
 
@@ -115,7 +115,7 @@ class WorkerIntegrationTest {
     void aDuplicateDeliveryChangesNothing() throws Exception {
         producer.send(TOPIC, "g-2", saved("e-3", "g-2", "First")).get();
         await().atMost(Duration.ofSeconds(30)).until(() -> "First".equals(message("g-2")));
-        jdbc.sql("update greetings set message = 'edited by hand' where id = 'g-2'").update();
+        jdbc.sql("update probes set message = 'edited by hand' where id = 'g-2'").update();
         double before = duplicates();
         // The producer retried: same event id, new offset. Applied once, so the hand edit stays.
         producer.send(TOPIC, "g-2", saved("e-3", "g-2", "First")).get();
@@ -138,7 +138,7 @@ class WorkerIntegrationTest {
 
     @Test
     void unknownTypesAreSkipped() {
-        String other = saved("e-7", "g-4", "x").replace("valxel.greeting.saved.v1", "valxel.greeting.archived.v1");
+        String other = saved("e-7", "g-4", "x").replace("valxel.probe.saved.v1", "valxel.probe.archived.v1");
         assertThat(applier.apply(Event.parse(other, mapper), new Position(TOPIC, 0, 1)))
                 .isEqualTo(EventApplier.Outcome.SKIPPED);
         assertThat(applied("e-7")).isZero(); // applied later, once a handler exists

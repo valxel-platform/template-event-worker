@@ -34,7 +34,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @EnabledIfSystemProperty(named = "perf.out", matches = ".+") // not part of the unit run: no containers start
 class WorkerPerfTest {
 
-    static final String TOPIC = "perf.intake-api.greetings.v1";
+    static final String TOPIC = "perf.intake-api.probes.v1";
     static final int EVENTS = Integer.getInteger("perf.events", 3000);
 
     @Container
@@ -48,7 +48,7 @@ class WorkerPerfTest {
     @TestConfiguration
     static class Topics {
         @Bean
-        NewTopic perfGreetings() {
+        NewTopic perfProbes() {
             return new NewTopic(TOPIC, 3, (short) 1);
         }
 
@@ -102,6 +102,6 @@ class WorkerPerfTest {
     }
 
     private int count() {
-        return jdbc.sql("select count(*) from greetings where id like 'g-%'").query(Integer.class).single();
+        return jdbc.sql("select count(*) from probes where id like 'g-%'").query(Integer.class).single();
     }
 }

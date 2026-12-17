@@ -16,8 +16,9 @@ Run them before you call a change done.
 
 | To change | Edit |
 | --- | --- |
-| What an event does to the store | an `EventHandler` per event type (`greeting/GreetingSavedHandler.java` is the example) |
-| The store | `greeting/GreetingStore.java` and its JDBC, DynamoDB and Firestore versions |
+| What an event does to the store | an `EventHandler` per event type (the template's `greeting/` example isn't in a product's repo: `.valxel/examples.yaml`) |
+| The store | Postgres through `JdbcClient` and a migration in `src/main/resources/db/migration/`; DynamoDB and Firestore clients in `aws/StoreConfig.java` |
+| What the image is checked against | `conformance.yaml`: add a step that produces your first event |
 | Topics and their data contracts | `events/EventContracts.java`, `contracts/` |
 | Configuration | `config/WorkerProperties.java`, `src/main/resources/application.yaml` |
 
@@ -29,5 +30,6 @@ Run them before you call a change done.
 
 ## Don't edit
 
+- `src/test/java/com/valxel/worker/probe/` and `src/test/resources/db/migration/V900__probes.sql`: the test-only handler the platform's own tests drive.
 - Platform packages (`audit`, `events`, `flags`, `outcomes`, `observability`): change them in the template, not per product, so every service keeps the same contracts.
 - `.github/workflows/security.yml` and `.github/scripts/`: managed by the platform.
